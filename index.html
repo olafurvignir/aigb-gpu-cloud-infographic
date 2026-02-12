@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIGB GPU Cloud — Rollout &amp; Implementation</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+  :root {
+    --brand-dark: #0f1a2e;
+    --brand-blue: #1a56db;
+    --brand-light-blue: #3b82f6;
+    --brand-cyan: #06b6d4;
+    --brand-green: #10b981;
+    --brand-orange: #f59e0b;
+    --brand-red: #ef4444;
+    --brand-purple: #8b5cf6;
+    --stage1: #3b82f6;
+    --stage2: #8b5cf6;
+    --stage3: #06b6d4;
+    --stage4: #10b981;
+    --card-bg: #ffffff;
+    --card-border: #e5e7eb;
+    --text-primary: #111827;
+    --text-secondary: #6b7280;
+    --bg-page: #f8fafc;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: var(--bg-page);
+    color: var(--text-primary);
+    line-height: 1.5;
+  }
+
+  /* ─── HEADER ─── */
+  .header {
+    background: linear-gradient(135deg, #0f1a2e 0%, #1e3a5f 40%, #1a56db 100%);
+    color: white;
+    padding: 48px 40px 56px;
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -10%;
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle, rgba(59,130,246,0.25) 0%, transparent 70%);
+    border-radius: 50%;
+  }
+  .header::after {
+    content: '';
+    position: absolute;
+    bottom: -30%;
+    left: 20%;
+    width: 400px;
+    height: 400px;
+    background: radial-gradient(circle, rgba(6,182,212,0.15) 0%, transparent 70%);
+    border-radius: 50%;
+  }
+  .header-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+  .header-badge {
+    display: inline-block;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .header h1 {
+    font-size: 42px;
+    font-weight: 800;
+    line-height: 1.15;
+    margin-bottom: 12px;
+  }
+  .header h1 span { color: #60a5fa; }
+  .header p {
+    font-size: 17px;
+    color: rgba(255,255,255,0.75);
+    max-width: 680px;
+    line-height: 1.6;
+  }
+  .header-stats {
+    display: flex;
+    gap: 32px;
+    margin-top: 32px;
+    flex-wrap: wrap;
+  }
+  .header-stat {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 16px 24px;
+    min-width: 150px;
+  }
+  .header-stat .val {
+    font-size: 28px;
+    font-weight: 800;
+    color: #60a5fa;
+  }
+  .header-stat .lbl {
+    font-size: 12px;
+    color: rgba(255,255,255,0.6);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 2px;
+  }
+
+  /* ─── CONTENT ─── */
+  .content {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 40px 60px;
+  }
+
+  /* ─── SECTION TITLES ─── */
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 48px 0 24px;
+  }
+  .section-title .icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .section-title h2 {
+    font-size: 24px;
+    font-weight: 700;
+  }
+  .section-title .sub {
+    font-size: 13px;
+    color: var(--text-secondary);
+    font-weight: 400;
+    display: block;
+  }
+
+  /* ─── TECH STACK ─── */
+  .tech-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 16px;
+  }
+  .tech-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    transition: transform 0.2s, box-shadow 0.2s;
+    cursor: default;
+  }
+  .tech-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+  }
+  .tech-card .tech-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    margin: 0 auto 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 700;
+    color: white;
+  }
+  .tech-card h4 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .tech-card p { font-size: 12px; color: var(--text-secondary); line-height: 1.4; }
+
+  /* ─── DEPLOYMENT STAGES ─── */
+  .stages-container {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .stage-row {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    position: relative;
+  }
+  .stage-timeline {
+    width: 64px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .stage-dot {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    color: white;
+    font-size: 16px;
+    z-index: 2;
+    margin-top: 24px;
+    flex-shrink: 0;
+  }
+  .stage-line {
+    flex: 1;
+    width: 3px;
+    background: #e5e7eb;
+    margin-top: 4px;
+  }
+  .stage-row:last-child .stage-line { display: none; }
+
+  .stage-card {
+    flex: 1;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 24px 28px;
+    margin: 8px 0;
+    border-left: 4px solid;
+    transition: box-shadow 0.2s;
+  }
+  .stage-card:hover {
+    box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+  }
+  .stage-card h3 {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .stage-card h3 .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 10px;
+    border-radius: 20px;
+    color: white;
+  }
+  .stage-card p {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+    line-height: 1.55;
+  }
+  .stage-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .stage-tools span {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #f3f4f6;
+    color: #374151;
+  }
+
+  /* ─── DELIVERY PLAN ─── */
+  .delivery-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .delivery-row {
+    display: grid;
+    grid-template-columns: 36px 1fr 90px auto;
+    align-items: center;
+    gap: 16px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    padding: 14px 20px;
+    transition: background 0.15s;
+  }
+  .delivery-row:hover { background: #f9fafb; }
+  .delivery-num {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 13px;
+    color: white;
+    flex-shrink: 0;
+  }
+  .delivery-row .phase-name {
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .delivery-row .phase-desc {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+  .delivery-row .days {
+    font-weight: 700;
+    font-size: 14px;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .delivery-bar-container {
+    width: 120px;
+    height: 8px;
+    background: #f3f4f6;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .delivery-bar {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.6s ease;
+  }
+
+  /* ─── NETWORK ─── */
+  .network-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  .network-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 28px;
+  }
+  .network-card h4 {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .network-visual {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .net-layer {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    width: 100%;
+    padding: 10px 0;
+  }
+  .net-node {
+    padding: 8px 18px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: white;
+    text-align: center;
+    min-width: 90px;
+  }
+  .net-connector {
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #9ca3af;
+    font-size: 18px;
+  }
+  .nic-layout {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .nic-block {
+    border-radius: 8px;
+    padding: 10px 16px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .nic-block .speed { font-size: 18px; font-weight: 800; }
+  .nic-block .label { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+
+  /* ─── PRICING ─── */
+  .pricing-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  .pricing-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 28px;
+    position: relative;
+    overflow: hidden;
+  }
+  .pricing-card.mandatory {
+    border-color: var(--brand-blue);
+    border-width: 2px;
+  }
+  .pricing-card.mandatory::before {
+    content: 'MANDATORY';
+    position: absolute;
+    top: 16px;
+    right: -28px;
+    background: var(--brand-blue);
+    color: white;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 36px;
+    transform: rotate(45deg);
+    letter-spacing: 1px;
+  }
+  .pricing-card h4 {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .pricing-card .price {
+    font-size: 36px;
+    font-weight: 800;
+    color: var(--brand-blue);
+    margin: 8px 0 16px;
+  }
+  .pricing-card .price span {
+    font-size: 16px;
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+  .pricing-items {
+    list-style: none;
+  }
+  .pricing-items li {
+    padding: 6px 0;
+    font-size: 13px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    border-bottom: 1px solid #f3f4f6;
+  }
+  .pricing-items li:last-child { border-bottom: none; }
+  .pricing-items li::before {
+    content: '✓';
+    color: var(--brand-green);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .pricing-items.optional li::before {
+    content: '+';
+    color: var(--brand-purple);
+  }
+
+  /* ─── ENVIRONMENT PIPELINE ─── */
+  .env-pipeline {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    justify-content: center;
+    margin: 16px 0;
+  }
+  .env-box {
+    padding: 20px 32px;
+    border-radius: 12px;
+    text-align: center;
+    color: white;
+    min-width: 200px;
+  }
+  .env-box h4 { font-size: 16px; font-weight: 700; }
+  .env-box p { font-size: 12px; opacity: 0.8; margin-top: 4px; }
+  .env-arrow {
+    font-size: 28px;
+    color: #9ca3af;
+    padding: 0 8px;
+  }
+
+  /* ─── FOOTER ─── */
+  .footer {
+    text-align: center;
+    padding: 32px 40px;
+    background: var(--brand-dark);
+    color: rgba(255,255,255,0.5);
+    font-size: 13px;
+  }
+  .footer strong { color: rgba(255,255,255,0.8); }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 768px) {
+    .header { padding: 32px 20px 40px; }
+    .header h1 { font-size: 28px; }
+    .header-stats { gap: 12px; }
+    .content { padding: 0 20px 40px; }
+    .network-grid, .pricing-container { grid-template-columns: 1fr; }
+    .delivery-row { grid-template-columns: 36px 1fr 80px; }
+    .delivery-bar-container { display: none; }
+    .env-pipeline { flex-direction: column; }
+    .env-arrow { transform: rotate(90deg); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ HEADER ═══════════════ -->
+<div class="header">
+  <div class="header-inner">
+    <div class="header-badge">Internal — AI Green Bytes AS</div>
+    <h1>AIGB GPU Cloud<br><span>Rollout &amp; Implementation</span></h1>
+    <p>Cloudification's c12n.cloud private cloud platform deployed on AIGB-owned bare metal to provide multi-tenant virtual GPU services. Powered by 100% open-source software with zero license fees.</p>
+    <div class="header-stats">
+      <div class="header-stat">
+        <div class="val">44</div>
+        <div class="lbl">Initial Nodes</div>
+      </div>
+      <div class="header-stat">
+        <div class="val">516</div>
+        <div class="lbl">Scale Target</div>
+      </div>
+      <div class="header-stat">
+        <div class="val">400 Gb/s</div>
+        <div class="lbl">Per Node Throughput</div>
+      </div>
+      <div class="header-stat">
+        <div class="val">4 Stages</div>
+        <div class="lbl">Deployment Pipeline</div>
+      </div>
+      <div class="header-stat">
+        <div class="val">0 &euro;</div>
+        <div class="lbl">License Fees</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="content">
+
+  <!-- ═══════════════ TECH STACK ═══════════════ -->
+  <div class="section-title">
+    <div class="icon" style="background: #eff6ff; color: var(--brand-blue);">&#x2699;</div>
+    <div>
+      <h2>Core Technology Stack</h2>
+      <span class="sub">Six 100% open-source foundations powering the platform</span>
+    </div>
+  </div>
+  <div class="tech-grid">
+    <div class="tech-card">
+      <div class="tech-icon" style="background: linear-gradient(135deg,#e84a27,#ff6b47);">OS</div>
+      <h4>OpenStack</h4>
+      <p>IaaS cloud platform — compute, storage &amp; networking via API, CLI &amp; dashboard</p>
+    </div>
+    <div class="tech-card">
+      <div class="tech-icon" style="background: linear-gradient(135deg,#326ce5,#5b8ff9);">K8s</div>
+      <h4>Kubernetes</h4>
+      <p>Container orchestration — 97% market share, HA &amp; hardened via Kubespray</p>
+    </div>
+    <div class="tech-card">
+      <div class="tech-icon" style="background: linear-gradient(135deg,#ef3f36,#f16c62);">C</div>
+      <h4>Ceph</h4>
+      <p>Software-defined storage — object, block &amp; file storage via Rook operator</p>
+    </div>
+    <div class="tech-card">
+      <div class="tech-icon" style="background: linear-gradient(135deg,#f56b2a,#ffa64d);">A</div>
+      <h4>ArgoCD</h4>
+      <p>GitOps — declarative config &amp; Infrastructure as Code, single source of truth</p>
+    </div>
+    <div class="tech-card">
+      <div class="tech-icon" style="background: linear-gradient(135deg,#e6522c,#f0774a);">P</div>
+      <h4>Prometheus</h4>
+      <p>Monitoring — time-series metrics, alerting, paired with Grafana dashboards</p>
+    </div>
+    <div class="tech-card">
+      <div class="tech-icon" style="background: linear-gradient(135deg,#772da8,#9f5fc7);">M</div>
+      <h4>MaaS</h4>
+      <p>Metal as a Service — full bare-metal lifecycle, PXE-boot &amp; provisioning</p>
+    </div>
+  </div>
+
+  <!-- ═══════════════ DEPLOYMENT STAGES ═══════════════ -->
+  <div class="section-title">
+    <div class="icon" style="background: #f0fdf4; color: var(--brand-green);">&#x1F680;</div>
+    <div>
+      <h2>Deployment Stages</h2>
+      <span class="sub">Four-layer build-up from bare metal to fully operational cloud</span>
+    </div>
+  </div>
+  <div class="stages-container">
+    <!-- Stage 1 -->
+    <div class="stage-row">
+      <div class="stage-timeline">
+        <div class="stage-dot" style="background:var(--stage1);">1</div>
+        <div class="stage-line"></div>
+      </div>
+      <div class="stage-card" style="border-left-color:var(--stage1);">
+        <h3>Bare-metal <span class="badge" style="background:var(--stage1);">Foundation</span></h3>
+        <p>Install MaaS on the Admin node (or VM). PXE-boot all bare-metal servers and provision Ubuntu 22.04 LTS as the base OS. Ansible playbooks add users and SSH keys across the fleet.</p>
+        <div class="stage-tools">
+          <span>MaaS</span><span>Ubuntu 22.04 LTS</span><span>Ansible</span><span>PXE-boot</span>
+        </div>
+      </div>
+    </div>
+    <!-- Stage 2 -->
+    <div class="stage-row">
+      <div class="stage-timeline">
+        <div class="stage-dot" style="background:var(--stage2);">2</div>
+        <div class="stage-line"></div>
+      </div>
+      <div class="stage-card" style="border-left-color:var(--stage2);">
+        <h3>Orchestration <span class="badge" style="background:var(--stage2);">Cluster</span></h3>
+        <p>Deploy Kubernetes on all servers (excl. Admin) using Kubespray with Cilium CNI. 3 master nodes run the control plane; remaining nodes become workers. ArgoCD enables GitOps for all subsequent stages.</p>
+        <div class="stage-tools">
+          <span>Kubernetes</span><span>Kubespray</span><span>Cilium CNI</span><span>ArgoCD</span><span>Helm</span>
+        </div>
+      </div>
+    </div>
+    <!-- Stage 3 -->
+    <div class="stage-row">
+      <div class="stage-timeline">
+        <div class="stage-dot" style="background:var(--stage3);">3</div>
+        <div class="stage-line"></div>
+      </div>
+      <div class="stage-card" style="border-left-color:var(--stage3);">
+        <h3>Data <span class="badge" style="background:var(--stage3);">Storage &amp; DBs</span></h3>
+        <p>Install Ceph via the Rook operator on all nodes (excl. Admin) for distributed storage. Deploy OpenEBS on master nodes for persistent volume support. Provision RabbitMQ and MySQL operators — each running 3 HA replicas.</p>
+        <div class="stage-tools">
+          <span>Ceph / Rook</span><span>OpenEBS</span><span>RabbitMQ operator</span><span>Percona MySQL</span>
+        </div>
+      </div>
+    </div>
+    <!-- Stage 4 -->
+    <div class="stage-row">
+      <div class="stage-timeline">
+        <div class="stage-dot" style="background:var(--stage4);">4</div>
+      </div>
+      <div class="stage-card" style="border-left-color:var(--stage4);">
+        <h3>Cloud <span class="badge" style="background:var(--stage4);">OpenStack + vGPU</span></h3>
+        <p>Install OpenStack via openstack-helm — each service gets its own ArgoCD App. Deploy 8 core services: Keystone, Nova, Placement, Neutron, Cinder, Glance, Horizon, Swift. Integrate Nvidia vGPU drivers, images &amp; flavors. Roll out observability stack: Prometheus, Grafana, OpenSearch, Hubble.</p>
+        <div class="stage-tools">
+          <span>openstack-helm</span><span>Keystone</span><span>Nova</span><span>Neutron</span><span>Cinder</span><span>Glance</span><span>Horizon</span><span>Swift</span><span>Nvidia vGPU</span><span>Grafana</span><span>OpenSearch</span><span>Hubble</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ DELIVERY PLAN ═══════════════ -->
+  <div class="section-title">
+    <div class="icon" style="background: #fef3c7; color: var(--brand-orange);">&#x1F4C5;</div>
+    <div>
+      <h2>Project Delivery Plan</h2>
+      <span class="sub">10 phases with estimated work days (hardware must be racked &amp; cabled at project start)</span>
+    </div>
+  </div>
+  <div class="delivery-grid">
+    <div class="delivery-row">
+      <div class="delivery-num" style="background:var(--stage1);">1</div>
+      <div><div class="phase-name">Onboarding</div><div class="phase-desc">VPN/SSH access provided to the project team</div></div>
+      <div class="days">1–3 days</div>
+      <div class="delivery-bar-container"><div class="delivery-bar" style="width:21%;background:var(--stage1);"></div></div>
+    </div>
+    <div class="delivery-row">
+      <div class="delivery-num" style="background:var(--stage1);">2</div>
+      <div><div class="phase-name">Planning</div><div class="phase-desc">Alignment, Kanban board &amp; ticket creation</div></div>
+      <div class="days">1 day</div>
+      <div class="delivery-bar-container"><div class="delivery-bar" style="width:7%;background:var(--stage1);"></div></div>
+    </div>
+    <div class="delivery-row">
+      <div class="delivery-num" style="background:var(--stage1);">3</div>
+      <div><div class="phase-name">Bootstrap Node</div><div class="phase-desc">Admin VMs deployed — MaaS, GitLab, Nexus</div></div>
+      <div class="days">1–3 days</div>
+      <div class="delivery-bar-container"><div class="delivery-bar" style="width:21%;background:var(--stage1);"></div></div>
+    </div>
+    <div class="delivery-row">
+      <div class="delivery-num" style="background:var(--stage2);">4</div>
+      <div><div class="phase-name">Base OS Installation</div><div class="phase-desc">All hosts PXE-booted with Ubuntu via MaaS; users created</div></div>
+      <div class="days">2–4 days</div>
+      <div class="delivery-bar-container"><div class="delivery-bar" style="width:29%;background:var(--stage2);"></div></div>
+    </div>
+    <div class="delivery-row">
+      <div class="delivery-num" style="background:var(--stage3);">5</div>
+      <div><div class="phase-name">OpenStack &amp; Ceph Install</div><div class="phase-desc">All OpenStack services deployed + Ceph storage integrated</div></div>
+      <div class="days">2–4 days</div>
+      <div class="delivery-bar-container"><div class="delivery-bar" style="width:29%;background:var(--stage3);"></div></div>
+    </div>
+    <div class="delivery-row">
+      <div class="delivery-num" style="background:var(--stage4);">6</div>
+      <div><div class="phase-name">Nvidia AI Stack</div><div class="phase-desc">DLS license server installed, hypervisor configured</div></div>
+      <div class="days">5–7 days</div>
+      <div class="delivery-bar-container"><div class="delivery-bar" style="width:50%;background:var(--stage4);"></div></div>
+    </div>
+    <div class="delivery-row">
+      <div class="delivery-num" style="background:var(--stage4);">7</div>
+      <div><div class="phase-name">vGPU VM Integration</div><div class="phase-desc">OS images in CI/CD with Nvidia DLC; flavors &amp; pipelines</div></div>
+      <div class="days">10–14 days</div>
+      <div class="delivery-bar-container"><div class="delivery-bar" style="width:100%;background:var(--stage4);"></div></div>
+    </div>
+    <div class="delivery-row">
+      <div class="delivery-num" style="background:#6b7280;">8</div>
+      <div><div class="phase-name">Workshops</div><div class="phase-desc">Optional training on c12n.cloud technologies</div></div>
+      <div class="days">1–3 days</div>
+      <div class="delivery-bar-container"><div class="delivery-bar" style="width:21%;background:#6b7280;"></div></div>
+    </div>
+    <div class="delivery-row">
+      <div class="delivery-num" style="background:#6b7280;">9</div>
+      <div><div class="phase-name">Documentation</div><div class="phase-desc">Customer-specific docs, endpoints, repos &amp; customizations</div></div>
+      <div class="days">2–4 days</div>
+      <div class="delivery-bar-container"><div class="delivery-bar" style="width:29%;background:#6b7280;"></div></div>
+    </div>
+    <div class="delivery-row">
+      <div class="delivery-num" style="background:var(--brand-orange);">10</div>
+      <div><div class="phase-name">Ongoing Support &amp; Development</div><div class="phase-desc">HostBill integration, 3rd-party GPU reseller marketplaces</div></div>
+      <div class="days">10+ days</div>
+      <div class="delivery-bar-container"><div class="delivery-bar" style="width:75%;background:var(--brand-orange);"></div></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ ENVIRONMENT PIPELINE ═══════════════ -->
+  <div class="section-title">
+    <div class="icon" style="background: #fae8ff; color: var(--brand-purple);">&#x1F504;</div>
+    <div>
+      <h2>Release Pipeline</h2>
+      <span class="sub">All changes go through Dev &amp; QA before reaching production</span>
+    </div>
+  </div>
+  <div class="env-pipeline">
+    <div class="env-box" style="background: linear-gradient(135deg,#6366f1,#818cf8);">
+      <h4>Development</h4>
+      <p>dev.cloudification.io</p>
+    </div>
+    <div class="env-arrow">&#x27A1;</div>
+    <div class="env-box" style="background: linear-gradient(135deg,#f59e0b,#fbbf24);">
+      <h4>QA</h4>
+      <p>qa.cloudification.io</p>
+    </div>
+    <div class="env-arrow">&#x27A1;</div>
+    <div class="env-box" style="background: linear-gradient(135deg,#10b981,#34d399);">
+      <h4>Production</h4>
+      <p>cloud.customer.domain</p>
+    </div>
+  </div>
+  <p style="text-align:center;font-size:13px;color:var(--text-secondary);margin-top:8px;">
+    Dev &amp; QA are independent 6-node clusters. Blackbox/functional tests are run in QA before any production deployment.
+  </p>
+
+  <!-- ═══════════════ NETWORK ═══════════════ -->
+  <div class="section-title">
+    <div class="icon" style="background: #ecfdf5; color: var(--brand-green);">&#x1F310;</div>
+    <div>
+      <h2>Network Architecture</h2>
+      <span class="sub">Leaf-spine topology with BGP EVPN, dual ISP uplinks &amp; full redundancy</span>
+    </div>
+  </div>
+  <div class="network-grid">
+    <div class="network-card">
+      <h4>&#x1F5A7; Topology</h4>
+      <div class="network-visual">
+        <div class="net-layer">
+          <div class="net-node" style="background:#64748b;">ISP 1</div>
+          <div class="net-node" style="background:#64748b;">ISP 2</div>
+        </div>
+        <div class="net-connector">&#x2193; eBGP &middot; 100 Gb/s &#x2193;</div>
+        <div class="net-layer">
+          <div class="net-node" style="background:#1e40af;">GW 1</div>
+          <div class="net-node" style="background:#1e40af;">GW 2</div>
+        </div>
+        <div class="net-connector" style="font-size:11px;">VRRP &middot; 200 Gb/s bond each</div>
+        <div class="net-layer">
+          <div class="net-node" style="background:#6d28d9;">Spine 1</div>
+          <div class="net-node" style="background:#6d28d9;">Spine 2</div>
+        </div>
+        <div class="net-connector">BGP EVPN Fabric</div>
+        <div class="net-layer">
+          <div class="net-node" style="background:#0d9488;">Leaf 1</div>
+          <div class="net-node" style="background:#0d9488;">Leaf 2</div>
+        </div>
+        <div class="net-connector" style="font-size:11px;">EVPN Multihome &middot; 100 Gb/s per link</div>
+        <div class="net-layer">
+          <div class="net-node" style="background:#374151;">Server 1 … N</div>
+          <div class="net-node" style="background:#71717a;font-size:11px;">MGMT Network</div>
+        </div>
+      </div>
+    </div>
+    <div class="network-card">
+      <h4>&#x1F4BB; Per-Server NIC Layout</h4>
+      <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">Each node uses 3 NICs across two bonds + management. An empty PCI-e slot is reserved for future expansion.</p>
+      <div class="nic-layout">
+        <div class="nic-block" style="background:#eff6ff;border:2px solid #bfdbfe;">
+          <div class="speed" style="color:var(--brand-blue);">2&times;100 Gb</div>
+          <div class="label">NIC 1 — Cluster bond</div>
+        </div>
+        <div class="nic-block" style="background:#fef9c3;border:2px solid #fde68a;">
+          <div class="speed" style="color:#92400e;">1 Gb</div>
+          <div class="label">NIC 2 — Management</div>
+        </div>
+        <div class="nic-block" style="background:#ecfdf5;border:2px solid #a7f3d0;">
+          <div class="speed" style="color:#065f46;">2&times;100 Gb</div>
+          <div class="label">NIC 3 — Storage bond</div>
+        </div>
+        <div class="nic-block" style="background:#f3f4f6;border:2px dashed #d1d5db;">
+          <div class="speed" style="color:#6b7280;">—</div>
+          <div class="label">Empty PCI-e slot</div>
+        </div>
+      </div>
+      <p style="font-size:13px;color:var(--text-secondary);margin-top:20px;text-align:center;">
+        <strong style="font-size:22px;color:var(--brand-blue);">400 Gb/s</strong><br>total theoretical throughput per node
+      </p>
+    </div>
+  </div>
+
+  <!-- ═══════════════ PRICING ═══════════════ -->
+  <div class="section-title">
+    <div class="icon" style="background: #fff7ed; color: var(--brand-orange);">&#x1F4B0;</div>
+    <div>
+      <h2>Budget Overview</h2>
+      <span class="sub">Mandatory + optional work packages (all prices ex. VAT, remote delivery)</span>
+    </div>
+  </div>
+  <div class="pricing-container">
+    <div class="pricing-card mandatory">
+      <h4>Mandatory Package</h4>
+      <div class="price">63,000 &euro;</div>
+      <ul class="pricing-items">
+        <li>c12n.cloud DEV cluster (MaaS, K8s, OpenStack, Ceph) — 35,000 &euro;</li>
+        <li>Provisioning of up to 10 bare-metal nodes with Ubuntu &amp; MaaS — incl.</li>
+        <li>OpenStack config (domains, networks, flavors, images) — incl.</li>
+        <li>End-to-end monitoring &amp; logging (Prometheus, Grafana, OpenSearch) — incl.</li>
+        <li>DNS + auto Let's Encrypt SSL for all endpoints — incl.</li>
+        <li>Nvidia DLS license server setup — 5,000 &euro;</li>
+        <li>Nvidia vGPU OpenStack integration (drivers, flavors, CI/CD) — 19,000 &euro;</li>
+        <li>HostBill deployment &amp; integration — 4,000 &euro;</li>
+      </ul>
+      <p style="font-size:12px;color:var(--text-secondary);margin-top:12px;">Payment: 50% upfront, 50% within 30 days of delivery</p>
+    </div>
+    <div class="pricing-card">
+      <h4>Optional Add-ons</h4>
+      <div class="price" style="color:var(--brand-purple);">Select<span> as needed</span></div>
+      <ul class="pricing-items optional">
+        <li>Keycloak (SSO + Keystone integration) — 10,000 &euro;</li>
+        <li>Gardener KaaS (K8s-as-a-Service) — 16,000 &euro;</li>
+        <li>OpenStack 2-day hands-on training — 7,000 &euro;</li>
+        <li>KaaS + Gardener 1-day training — 3,500 &euro;</li>
+        <li>DNSaaS (Designate + 2x Bind) — 9,000 &euro;</li>
+        <li>Key Manager (Barbican) — 5,000 &euro;</li>
+        <li>Share Service (Manila) — 8,000 &euro;</li>
+        <li>VM HA Service (Masakari) — 8,000 &euro;</li>
+        <li>3rd-party GPU reseller marketplace integration — 100 &euro;/hour</li>
+        <li>24/7 support SLA (1–10 nodes) — 250 &euro;/node/month</li>
+        <li>24/7 support SLA (10–50 nodes) — 200 &euro;/node/month</li>
+        <li>24/7 support SLA (50+ nodes) — upon request</li>
+      </ul>
+    </div>
+  </div>
+
+</div><!-- /content -->
+
+<div class="footer">
+  <strong>AIGB GPU Cloud — Rollout &amp; Implementation Infographic</strong><br>
+  Based on Cloudification Offer v1.1 (07.10.2025) &middot; c12n.cloud Platform &middot; Prepared for <strong>AI Green Bytes AS</strong>
+</div>
+
+</body>
+</html>
